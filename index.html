@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MeasureMyScreen.com | Precise Screen Ruler</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --bg: #f1f5f9;
+            --surface: #ffffff;
+            --text-main: #0f172a;
+            --text-sub: #64748b;
+            --border: #e2e8f0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 15px 0;
+            text-align: center;
+        }
+
+        .brand {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: var(--text-main);
+            letter-spacing: -0.5px;
+            display: inline-block;
+        }
+        .brand span.com { color: var(--primary); }
+        
+        .subtitle {
+            font-size: 1rem;
+            font-weight: 400;
+            color: var(--text-sub);
+            margin-left: 10px;
+            padding-left: 10px;
+            border-left: 1px solid #ccc;
+        }
+
+        @media (max-width: 500px) {
+            .subtitle { display: block; border-left: none; margin-left: 0; margin-top: 5px; font-size: 0.9rem; }
+        }
+
+        main {
+            flex: 1;
+            max-width: 800px;
+            width: 90%;
+            margin: 20px auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* 步骤通用样式 */
+        .step-label {
+            display: flex; align-items: center; gap: 10px;
+            font-weight: 700; font-size: 0.9rem; color: var(--text-main);
+            margin-bottom: 12px; width: 100%; text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        
+        .num-badge {
+            background: var(--primary); color: white;
+            width: 24px; height: 24px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.8rem; font-weight: bold; flex-shrink: 0;
+        }
+
+        /* Step 1: Nav */
+        .tools-container { width: 100%; margin-bottom: 25px; }
+
+        .tools-nav {
+            display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+            background: var(--surface); padding: 10px; border-radius: 12px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05); border: 1px solid var(--border);
+        }
+
+        .tool-btn {
+            background: transparent; border: 1px solid transparent;
+            padding: 8px 12px; border-radius: 8px; cursor: pointer;
+            font-weight: 500; color: var(--text-sub); font-size: 0.9rem;
+            transition: all 0.2s; display: flex; align-items: center; gap: 5px;
+        }
+        .tool-btn.active { background: var(--primary); color: white; }
+        .tool-btn:hover:not(.active) { background: #f8fafc; color: var(--text-main); }
+
+        /* Step 2: Stage */
+        .stage {
+            width: 100%; background: var(--surface); border-radius: 16px;
+            padding: 30px 20px; display: flex; flex-direction: column;
+            align-items: center; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            border: 1px solid var(--border); position: relative;
+        }
+
+        .instruction-text {
+            color: var(--text-sub); font-size: 0.9rem; margin-bottom: 20px; text-align: center;
+        }
+
+        /* --- 核心物体样式 --- */
+        #ref-object {
+            display: flex; justify-content: center; align-items: center;
+            font-size: 1.2rem; font-weight: bold; position: relative;
+            user-select: none; box-sizing: border-box; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15); 
+            transition: width 0.1s, height 0.1s; /* 注意：尺子模式下不使用此过渡 */
+            margin-bottom: 40px; 
+            overflow: hidden; 
+        }
+
+        /* 普通物体皮肤 */
+        .skin-card { background: #1e293b; border-radius: 10px; color: rgba(255,255,255,0.8); }
+        .skin-bill { background: linear-gradient(135deg, #4ade80, #22c55e); color: #064e3b; border-radius: 2px; }
+        .skin-quarter { background: radial-gradient(circle at 30% 30%, #f1f5f9, #94a3b8); border-radius: 50%; color: #334155; }
+        .skin-sticky { background-color: #facc15; color: #713f12; border-radius: 0; box-shadow: 5px 5px 15px rgba(0,0,0,0.1); }
+
+        /* --- 尺子专属皮肤 --- */
+        .skin-ruler {
+            width: 100% !important; /* 强制填满容器 */
+            height: 60px !important;
+            background-color: #f1f5f9;
+            border: 1px solid #94a3b8;
+            border-radius: 4px;
+            color: #334155;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.05);
+            
+            /* CSS 变量控制刻度间距 */
+            background-image: 
+                linear-gradient(90deg, #334155 1px, transparent 1px), 
+                linear-gradient(90deg, #94a3b8 1px, transparent 1px);
+            
+            background-size: 
+                var(--unit-px, 100px) 100%, 
+                calc(var(--unit-px, 100px) / 2) 50%;
+            
+            background-repeat: repeat-x;
+            background-position: left bottom;
+            
+            /* 不显示文字 */
+            color: transparent; 
+        }
+
+        /* 尺子单位切换器 (新布局) */
+        #ruler-controls {
+            display: none; /* JS控制显示 */
+            width: 100%;
+            justify-content: flex-end; /* 靠右对齐 */
+            gap: 10px;
+            margin-bottom: 8px; /* 放在尺子上方，保持间距 */
+        }
+        .ruler-unit-btn {
+            border: 1px solid #e2e8f0; 
+            background: #f8fafc; 
+            padding: 5px 12px;
+            font-size: 0.8rem; 
+            font-weight: 600; 
+            color: #64748b;
+            border-radius: 6px; 
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .ruler-unit-btn:hover { background: #f1f5f9; border-color: #cbd5e1; }
+        .ruler-unit-btn.active { 
+            background: var(--primary); 
+            color: white; 
+            border-color: var(--primary);
+            box-shadow: 0 2px 5px rgba(37,99,235,0.2); 
+        }
+
+        /* 高对比度模式 */
+        .contrast-active { background-image: none !important; box-shadow: none !important; color: white !important; border:none !important;}
+        .contrast-active:not(.skin-quarter) { border-radius: 0 !important; }
+        .skin-quarter.contrast-active { border-radius: 50% !important; }
+        .contrast-pink { background-color: #db2777 !important; }
+        .contrast-cyan { background-color: #06b6d4 !important; }
+        .contrast-black { background-color: #000000 !important; }
+
+        /* Step 3: Controls */
+        .controls-section {
+            width: 100%; max-width: 500px; border-top: 1px dashed var(--border); padding-top: 25px;
+        }
+
+        .slider-row { display: flex; align-items: center; gap: 15px; margin-bottom: 30px; }
+
+        input[type=range] {
+            flex: 1; cursor: pointer; height: 8px; border-radius: 4px; background: #e2e8f0; -webkit-appearance: none;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 28px; height: 28px;
+            background: var(--primary); border-radius: 50%; box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        .btn-fine {
+            width: 44px; height: 44px; border-radius: 50%; border: 1px solid #cbd5e1;
+            background: white; font-size: 1.2rem; cursor: pointer;
+        }
+        .btn-fine:hover { background: #f1f5f9; border-color: #94a3b8; }
+
+        /* Step 4: Actions */
+        .final-actions { display: flex; flex-direction: column; gap: 15px; align-items: center; }
+
+        .btn-mode {
+            background: white; border: 1px solid #cbd5e1; padding: 8px 16px; border-radius: 50px;
+            font-weight: 500; cursor: pointer; color: var(--text-sub); font-size: 0.85rem;
+            display: flex; align-items: center; gap: 5px;
+        }
+        .btn-mode:hover { background: #f8fafc; color: var(--text-main); }
+
+        .btn-calc {
+            width: 100%; background: var(--primary); color: white; border: none; padding: 14px;
+            border-radius: 12px; font-weight: 600; font-size: 1.1rem; cursor: pointer;
+            box-shadow: 0 4px 10px rgba(37, 99, 235, 0.3);
+            display: flex; justify-content: center; align-items: center; gap: 10px;
+            transition: transform 0.1s;
+        }
+        .btn-calc:hover { background: var(--primary-hover); }
+        .btn-calc:active { transform: scale(0.98); }
+
+        /* Results */
+        #results { width: 100%; margin-top: 30px; display: none; border-top: 1px solid var(--border); padding-top: 30px; }
+        
+        .monitor-info-box {
+            background: #e0f2fe; border: 1px solid #bae6fd; border-radius: 10px; padding: 15px;
+            margin-bottom: 20px; text-align: center; color: #0369a1;
+        }
+        .monitor-info-box h3 { margin: 0; font-size: 1rem; font-weight: 700; text-transform: uppercase; }
+        .monitor-info-box p { margin: 5px 0 0 0; font-size: 1.2rem; font-weight: 800; }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; }
+        .stat-card {
+            background: white; padding: 15px; border-radius: 12px; text-align: center; border: 1px solid var(--border);
+        }
+        .stat-val { font-size: 1.6rem; font-weight: 800; color: var(--text-main); line-height: 1.2; }
+        .stat-val span { font-size: 0.8rem; color: var(--text-sub); font-weight: normal; margin-left: 2px; }
+        .val-sub-unit { display: block; font-size: 1rem; color: var(--text-sub); font-weight: 600; margin-top: 2px; }
+        .stat-label { font-size: 0.75rem; text-transform: uppercase; color: var(--text-sub); margin-top: 8px; letter-spacing: 1px; }
+
+        footer { text-align: center; padding: 40px; color: var(--text-sub); font-size: 0.8rem; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="brand">
+        MeasureMyScreen<span class="com">.com</span>
+        <span class="subtitle">Physical Screen Ruler</span>
+    </div>
+</header>
+
+<main>
+    
+    <!-- Step 1 -->
+    <div class="tools-container">
+        <div class="step-label">
+            <span class="num-badge">1</span> Select a Reference Object
+        </div>
+        <div class="tools-nav">
+            <button class="tool-btn active" onclick="setRef('card', this)">💳 Credit Card</button>
+            <button class="tool-btn" onclick="setRef('bill', this)">💵 Dollar Bill</button>
+            <button class="tool-btn" onclick="setRef('sticky', this)">📝 Sticky Note</button>
+            <button class="tool-btn" onclick="setRef('ruler', this)">📏 Ruler</button>
+        </div>
+    </div>
+
+    <!-- Step 2 -->
+    <div class="stage">
+        
+        <div class="step-label" style="justify-content: center;">
+            <span class="num-badge">2</span> Place & Align Object Here
+        </div>
+        <p class="instruction-text" id="instruction-text">
+            Hold your real object against the screen block.
+        </p>
+
+        <!-- 尺子模式专属：单位切换按钮 (已移至物体上方) -->
+        <div id="ruler-controls">
+            <button class="ruler-unit-btn active" id="btn-inch" onclick="setRulerUnit('inch')">INCH</button>
+            <button class="ruler-unit-btn" id="btn-cm" onclick="setRulerUnit('cm')">CM</button>
+        </div>
+
+        <!-- 核心物体 -->
+        <div id="ref-object" class="skin-card">Credit Card</div>
+
+        <div class="controls-section">
+            
+            <!-- Step 3 -->
+            <div class="step-label">
+                <span class="num-badge">3</span> Adjust Slider to Match Size
+            </div>
+            
+            <div class="slider-row">
+                <button class="btn-fine" onclick="adjust(-1)">-</button>
+                <input type="range" id="slider" min="100" max="1000" oninput="onSlide(this.value)">
+                <button class="btn-fine" onclick="adjust(1)">+</button>
+            </div>
+
+            <!-- Step 4 -->
+            <div class="final-actions">
+                <button class="btn-mode" onclick="toggleColor()">
+                    🎨 Can't see edges clearly? Change Color
+                </button>
+                
+                <button class="btn-calc" onclick="calculateAndDetect()">
+                    <span class="num-badge" style="background:white; color:var(--primary)">4</span>
+                    Get Screen Specs
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Results -->
+    <div id="results">
+        
+        <div class="monitor-info-box">
+            <h3>Monitor Model</h3>
+            <p id="monitor-name">Detecting...</p>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-val" id="val-diag">--</div>
+                <div class="stat-label">Diagonal Size</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-val" id="val-width">--</div>
+                <div class="stat-label">Physical Width</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-val" id="val-height">--</div>
+                <div class="stat-label">Physical Height</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-val" id="val-ppi">--</div>
+                <div class="stat-label">PPI / Resolution</div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer>
+    &copy; 2024 MeasureMyScreen.com
+</footer>
+
+<script>
+    const REF_DATA = {
+        card:   { w: 85.60, h: 53.98, label: "Credit Card", skin: "skin-card", text: "Hold card against the block." },
+        bill:   { w: 156.0, h: 66.3,  label: "$1 / $5 Bill", skin: "skin-bill", text: "Hold dollar bill against the block." },
+        sticky: { w: 76.2,  h: 76.2,  label: "3x3 Sticky Note", skin: "skin-sticky", text: "Stick note on the block." },
+        quarter:{ w: 24.26, h: 24.26, label: "25¢ Quarter", skin: "skin-quarter", text: "Hold quarter against the circle." },
+        
+        // 尺子：label 置空
+        ruler:  { w: 25.4, h: 40.0, label: "", skin: "skin-ruler", text: "Align your physical ruler with the scale marks." }
+    };
+
+    const CONTRAST_MODES = ['', 'contrast-pink', 'contrast-cyan', 'contrast-black'];
+    let contrastIndex = 0;
+    
+    let currentRef = 'card';
+    let currentPx = 300; 
+    let rulerUnit = 'inch'; 
+
+    const elObj = document.getElementById('ref-object');
+    const elSlider = document.getElementById('slider');
+    const elInstruct = document.getElementById('instruction-text');
+    const elRulerControls = document.getElementById('ruler-controls');
+
+    window.onload = function() {
+        setRef('card', document.querySelector('.tool-btn'));
+    };
+
+    function setRef(type, btnElement) {
+        currentRef = type;
+        const data = REF_DATA[type];
+
+        document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+        if(btnElement) btnElement.classList.add('active');
+
+        // 控制单位切换按钮的显示 (使用flex布局)
+        if (type === 'ruler') {
+            elRulerControls.style.display = 'flex'; // 这里改成 flex，配合 CSS 的 justify-content: flex-end
+            setRulerUnit('inch'); 
+        } else {
+            elRulerControls.style.display = 'none';
+            const inches = data.w / 25.4;
+            const basePx = Math.round(inches * 96);
+            updateSliderRange(basePx, type);
+        }
+
+        contrastIndex = 0;
+        updateAppearance();
+        
+        if(data.text) elInstruct.innerText = data.text;
+        
+        document.getElementById('results').style.display = 'none';
+    }
+
+    function updateSliderRange(basePx, type) {
+        currentPx = basePx;
+        elSlider.value = basePx;
+        
+        if (type === 'ruler') {
+            elSlider.min = 20;  
+            elSlider.max = 300; 
+        } else {
+            elSlider.min = Math.round(basePx * 0.5);
+            elSlider.max = Math.round(basePx * 2.5);
+        }
+        renderSize();
+    }
+
+    function setRulerUnit(unit) {
+        rulerUnit = unit;
+        
+        document.getElementById('btn-inch').classList.toggle('active', unit === 'inch');
+        document.getElementById('btn-cm').classList.toggle('active', unit === 'cm');
+
+        // Inch = 25.4mm, CM = 10mm
+        const mm = (unit === 'inch') ? 25.4 : 10.0;
+        const basePx = Math.round((mm / 25.4) * 96);
+        
+        updateSliderRange(basePx, 'ruler');
+        updateAppearance(); 
+    }
+
+    function toggleColor() {
+        contrastIndex = (contrastIndex + 1) % CONTRAST_MODES.length;
+        updateAppearance();
+    }
+
+    function updateAppearance() {
+        const data = REF_DATA[currentRef];
+        const modeClass = CONTRAST_MODES[contrastIndex];
+        
+        elObj.className = ''; 
+        elObj.classList.add(data.skin); 
+        
+        if (modeClass) {
+            elObj.classList.add('contrast-active'); 
+            elObj.classList.add(modeClass);         
+        }
+        
+        // 尺子模式不再显示文字
+        if (currentRef === 'ruler') {
+            elObj.innerText = "";
+        } else {
+            elObj.innerText = data.label;
+        }
+    }
+
+    function onSlide(val) {
+        currentPx = parseInt(val);
+        renderSize();
+    }
+
+    function adjust(delta) {
+        currentPx += delta;
+        elSlider.value = currentPx;
+        renderSize();
+    }
+
+    function renderSize() {
+        const data = REF_DATA[currentRef];
+
+        if (currentRef === 'ruler') {
+            elObj.style.width = ''; 
+            elObj.style.height = ''; 
+            elObj.style.setProperty('--unit-px', currentPx + 'px');
+        } else {
+            elObj.style.removeProperty('--unit-px');
+            const ratio = data.h / data.w;
+            elObj.style.width = currentPx + 'px';
+            elObj.style.height = (currentPx * ratio) + 'px';
+        }
+    }
+
+    async function calculateAndDetect() {
+        let ppi = 0;
+
+        if (currentRef === 'ruler') {
+            if (rulerUnit === 'inch') {
+                ppi = currentPx; 
+            } else {
+                ppi = currentPx * 2.54;
+            }
+        } else {
+            const data = REF_DATA[currentRef];
+            const inchesRef = data.w / 25.4;
+            ppi = currentPx / inchesRef;
+        }
+
+        const sw = window.screen.width;
+        const sh = window.screen.height;
+
+        const wInch = sw / ppi;
+        const hInch = sh / ppi;
+        const diagInch = Math.sqrt(wInch**2 + hInch**2);
+
+        const wMm = wInch * 25.4;
+        const hMm = hInch * 25.4;
+
+        document.getElementById('val-diag').innerHTML = diagInch.toFixed(1) + '<span>"</span>';
+        
+        document.getElementById('val-width').innerHTML = 
+            wInch.toFixed(1) + '<span>"</span> <span class="val-sub-unit">' + Math.round(wMm) + ' mm</span>';
+        
+        document.getElementById('val-height').innerHTML = 
+            hInch.toFixed(1) + '<span>"</span> <span class="val-sub-unit">' + Math.round(hMm) + ' mm</span>';
+        
+        document.getElementById('val-ppi').innerHTML = Math.round(ppi) + '<span>ppi</span>';
+
+        const nameEl = document.getElementById('monitor-name');
+        nameEl.innerText = "Generic / Unknown"; 
+
+        if ('getScreenDetails' in window) {
+            try {
+                const screenDetails = await window.getScreenDetails();
+                const currentScreen = screenDetails.currentScreen;
+                if (currentScreen.label) {
+                    nameEl.innerText = currentScreen.label;
+                } else {
+                    nameEl.innerText = "Generic Display (No Label)";
+                }
+            } catch (err) {
+                console.log("Permission denied or error:", err);
+                nameEl.innerText = "Permission Denied / Generic";
+            }
+        } else {
+            nameEl.innerText = "Generic Monitor (Browser Limited)";
+        }
+
+        const resBox = document.getElementById('results');
+        resBox.style.display = 'block';
+        resBox.scrollIntoView({ behavior: 'smooth' });
+    }
+</script>
+
+</body>
+</html>
